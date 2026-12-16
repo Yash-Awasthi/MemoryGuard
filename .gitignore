@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.pytest-tmp/
+.coverage
+htmlcov/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime data and secrets
+.env
+.env.*
+!.env.example
+var/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+install-output.txt
+
+# Local release build outputs
+release/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
