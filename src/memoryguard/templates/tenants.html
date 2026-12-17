@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Tenants &amp; keys · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Tenants &amp; keys</h1>
+    <p class="sub">Each tenant has its own memories, policy and API keys. Keys are shown once and stored only as a hash.</p>
+  </div>
+</div>
+
+{% if new_key %}
+<div class="card">
+  <div class="card-head"><h2>New API key</h2><span class="badge ok">Copy it now</span></div>
+  <div class="card-body">
+    <p class="small">This is the only time the full key is displayed. Store it in the agent's secret manager.</p>
+    <pre class="content-block mono">{{ new_key }}</pre>
+    <p class="small muted">Tenant id: <span class="mono">{{ new_key_tenant }}</span></p>
+    <a class="btn" href="/tenants">Back to tenants</a>
+  </div>
+</div>
+{% else %}
+
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>Tenants</h2><span class="small muted">{{ tenants | length }} total</span></div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tenant</th><th class="num">Active memories</th><th class="num">Keys</th><th></th></tr></thead>
+          <tbody>
+          {% for tenant in tenants %}
+            <tr>
+              <td class="cell-main">{{ tenant.name }}<div class="cell-sub mono">{{ tenant.slug }} · {{ tenant.id }}</div></td>
+              <td class="num">{{ tenant.active_memories }}</td>
+              <td class="num">{{ tenant.active_keys }}</td>
+              <td class="right">
+                <div class="btn-row" style="justify-content:flex-end">
+                  <form method="post" action="/tenants/{{ tenant.id }}/keys" class="btn-row">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="text" name="label" value="Agent key" aria-label="Key label" style="width:130px" required>
+                    <button class="btn small primary" type="submit">New key</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4"><div class="empty"><strong>No tenants yet</strong>Create the first tenant with the form on the right.</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Create tenant</h2></div>
+    <div class="card-body">
+      <form method="post" action="/tenants">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label for="name">Tenant name</label>
+          <input id="name" name="name" type="text" placeholder="e.g. Acme Legal LLP" required minlength="2" maxlength="80">
+          <div class="hint">A slug is generated automatically.</div>
+        </div>
+        <button class="btn primary" type="submit">Create tenant</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>API keys</h2></div>
+  <div class="card-body tight">
+    {% if keys %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Label</th><th>Tenant</th><th>Prefix</th><th>Created</th><th>Last used</th><th>State</th><th></th></tr></thead>
+        <tbody>
+        {% for key in keys %}
+          <tr>
+            <td class="cell-main">{{ key.label }}</td>
+            <td class="small">{{ key.tenant_name }}</td>
+            <td class="mono small">{{ key.key_prefix }}</td>
+            <td class="small nowrap">{{ key.created_at | short_ts }}</td>
+            <td class="small nowrap">{{ key.last_used_at | short_ts }}</td>
+            <td>{% if key.revoked_at %}<span class="badge danger">Revoked</span>{% else %}<span class="badge ok">Active</span>{% endif %}</td>
+            <td class="right">
+              {% if not key.revoked_at %}
+              <form method="post" action="/keys/{{ key.id }}/revoke" data-confirm="Revoke this key? Agents using it will stop working immediately.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn small danger" type="submit">Revoke</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty"><strong>No API keys</strong>Create a key for a tenant to connect an agent.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>Reviewer accounts</h2></div>
+    <div class="card-body tight">
+      {% if reviewers %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Email</th><th>Name</th><th>Tenant</th><th>Created</th><th>Reset password</th></tr></thead>
+          <tbody>
+          {% for reviewer in reviewers %}
+            <tr>
+              <td class="cell-main">{{ reviewer.email }}</td>
+              <td class="small">{{ reviewer.name }}</td>
+              <td class="small">{{ reviewer.tenant_name }}</td>
+              <td class="small nowrap">{{ reviewer.created_at | short_ts }}</td>
+              <td>
+                <form method="post" action="/users/{{ reviewer.id }}/password" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input name="password" type="password" minlength="12" required autocomplete="new-password" placeholder="New password" aria-label="New password for {{ reviewer.email }}">
+                  <button class="btn small" type="submit">Reset</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty"><strong>No reviewer accounts</strong>Add one to let a tenant review its own queue.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Add reviewer</h2></div>
+    <div class="card-body">
+      <form method="post" action="/users">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label for="r_name">Name</label>
+          <input id="r_name" name="name" type="text" required maxlength="80">
+        </div>
+        <div class="field">
+          <label for="r_email">Email</label>
+          <input id="r_email" name="email" type="email" required>
+        </div>
+        <div class="field">
+          <label for="r_password">Initial password</label>
+          <input id="r_password" name="password" type="password" minlength="12" required autocomplete="new-password">
+          <div class="hint">At least 12 characters. Share it through a secure channel.</div>
+        </div>
+        <div class="field">
+          <label for="r_tenant">Tenant</label>
+          <select id="r_tenant" name="tenant_id" required>
+            {% for tenant in tenants %}<option value="{{ tenant.id }}">{{ tenant.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn primary" type="submit">Create reviewer</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

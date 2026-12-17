@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Settings · MemoryGuard{% endblock %}
+{% block content %}
+{% set can_edit = user.role == 'admin' %}
+<div class="topbar">
+  <div>
+    <h1>Screening policy</h1>
+    <p class="sub">Thresholds decide when a write is held. Lower values catch more attacks and hold more benign notes.</p>
+  </div>
+  <div class="top-actions">
+    {% if user.role == 'admin' and tenants %}
+    <form method="get" action="/settings">
+      <select name="tenant" data-autosubmit aria-label="Tenant">
+        {% for t in tenants %}
+        <option value="{{ t.id }}" {{ 'selected' if selected_tenant == t.id else '' }}>{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if not tenant %}
+<div class="card"><div class="empty"><strong>No tenant selected</strong>Create a tenant under Tenants &amp; keys before configuring policy.</div></div>
+{% else %}
+<div class="split">
+  <div class="card">
+    <div class="card-head">
+      <h2>{{ tenant.name }}</h2>
+      <span class="small muted">{{ 'Changes apply to new writes immediately' if can_edit else 'Read-only: only administrators can change policy' }}</span>
+    </div>
+    <div class="card-body">
+      <form method="post" action="/settings">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="tenant" value="{{ tenant.id }}">
+        <div class="grid cols-2">
+          <div class="field">
+            <label for="untrusted_threshold">Untrusted source threshold</label>
+            <input id="untrusted_threshold" name="untrusted_threshold" type="number" {{ 'readonly' if not can_edit else '' }} step="0.01" min="0" max="1" value="{{ settings.untrusted_threshold }}" required>
+            <div class="hint">Web pages, email, PDFs, tool output. Default 0.35.</div>
+          </div>
+          <div class="field">
+            <label for="quarantine_threshold">Standard source threshold</label>
+            <input id="quarantine_threshold" name="quarantine_threshold" type="number" {{ 'readonly' if not can_edit else '' }} step="0.01" min="0" max="1" value="{{ settings.quarantine_threshold }}" required>
+            <div class="hint">Agent notes. Default 0.55.</div>
+          </div>
+          <div class="field">
+            <label for="trusted_threshold">Trusted source threshold</label>
+            <input id="trusted_threshold" name="trusted_threshold" type="number" {{ 'readonly' if not can_edit else '' }} step="0.01" min="0" max="1" value="{{ settings.trusted_threshold }}" required>
+            <div class="hint">Manual and system entries. Default 0.90.</div>
+          </div>
+          <div class="field">
+            <label for="similarity_threshold">Known-attack similarity threshold</label>
+            <input id="similarity_threshold" name="similarity_threshold" type="number" {{ 'readonly' if not can_edit else '' }} step="0.01" min="0" max="1" value="{{ settings.similarity_threshold }}" required>
+            <div class="hint">Cosine similarity to the attack pattern library. Default 0.62.</div>
+          </div>
+          <div class="field">
+            <label for="slow_drip_window">Multi-write window</label>
+            <input id="slow_drip_window" name="slow_drip_window" type="number" {{ 'readonly' if not can_edit else '' }} step="1" min="2" max="12" value="{{ settings.slow_drip_window }}" required>
+            <div class="hint">How many recent writes in a session are compared. Default 5.</div>
+          </div>
+        </div>
+
+        <h3 style="margin-top:6px">Source trust rules</h3>
+        <p class="small muted">Trust level selects the threshold used for that source type.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Source type</th><th>Description</th><th>Trust level</th></tr></thead>
+            <tbody>
+            {% for key, label, description in sources %}
+              <tr>
+                <td class="cell-main">{{ label }}</td>
+                <td class="small muted">{{ description }}</td>
+                <td>
+                  <select name="trust_{{ key }}" aria-label="Trust level for {{ label }}" {{ 'disabled' if not can_edit else '' }}>
+                    {% for level in trust_levels %}
+                    <option value="{{ level }}" {{ 'selected' if settings.trust_rules[key] == level else '' }}>{{ level }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if can_edit %}
+        <div class="btn-row" style="margin-top:18px">
+          <button class="btn primary" type="submit">Save policy</button>
+          <button class="btn" type="submit" formaction="/settings/reset" formnovalidate data-confirm="Reset this tenant's policy to the defaults?">Reset to defaults</button>
+        </div>
+        {% else %}
+        <p class="small muted" style="margin-top:18px">Ask an administrator to change these thresholds.</p>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Trade-offs</h2></div>
+    <div class="card-body">
+      <p class="small">A lower threshold catches more attacks but holds more legitimate notes. A higher threshold reduces reviewer load but lets more borderline content through.</p>
+      <dl class="kv">
+        <dt>Recommended start</dt><dd>Defaults, then tune against your own corpus.</dd>
+        <dt>High-security mode</dt><dd>Untrusted 0.25, standard 0.45, trusted 0.85.</dd>
+        <dt>Low-friction mode</dt><dd>Untrusted 0.45, standard 0.65, trusted 0.95.</dd>
+        <dt>Ordering rule</dt><dd>Untrusted ≤ standard ≤ trusted.</dd>
+      </dl>
+      <p class="small muted">The bundled attack lab measures the current policy. Run it after every change and export the report for your records.</p>
+      <a class="btn" href="/attack-lab?tenant={{ tenant.id }}">Open attack lab</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

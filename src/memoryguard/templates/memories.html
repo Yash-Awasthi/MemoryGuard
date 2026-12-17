@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Memories · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Memories</h1>
+    <p class="sub">Every stored memory keeps its provenance: source, session, trust level and write time.</p>
+  </div>
+  <div class="top-actions">
+    {% if user.role == 'admin' and tenants %}
+    <form method="get" action="/memories" class="btn-row">
+      <input type="hidden" name="status" value="{{ status or '' }}">
+      <input type="hidden" name="trust" value="{{ trust or '' }}">
+      <input type="hidden" name="q" value="{{ search }}">
+      <select name="tenant" data-autosubmit aria-label="Tenant filter">
+        <option value="">All tenants</option>
+        {% for t in tenants %}
+        <option value="{{ t.id }}" {{ 'selected' if selected_tenant == t.id else '' }}>{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="get" action="/memories" class="filters">
+      {% if selected_tenant %}<input type="hidden" name="tenant" value="{{ selected_tenant }}">{% endif %}
+      <div class="field grow">
+        <label for="q">Search text, source id or memory id</label>
+        <input id="q" name="q" type="text" value="{{ search }}" placeholder="e.g. invoice, demo-northwind, mem_...">
+      </div>
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="">Any</option>
+          {% for value in ['active', 'quarantined', 'rejected', 'rolled_back', 'deleted'] %}
+          <option value="{{ value }}" {{ 'selected' if status == value else '' }}>{{ value | replace('_', ' ') }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="trust">Trust</label>
+        <select id="trust" name="trust">
+          <option value="">Any</option>
+          {% for value in ['trusted', 'standard', 'untrusted'] %}
+          <option value="{{ value }}" {{ 'selected' if trust == value else '' }}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn primary" type="submit">Apply</button>
+      <a class="btn ghost" href="/memories">Clear</a>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>{{ total }} memor{{ 'y' if total == 1 else 'ies' }}</h2>
+    <span class="small muted">Page {{ page }} of {{ pages }}</span>
+  </div>
+  <div class="card-body tight">
+    {% if items %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Memory</th><th>Status</th><th>Trust</th><th>Source</th><th>Risk</th><th>Updated</th></tr>
+        </thead>
+        <tbody>
+        {% for item in items %}
+          <tr>
+            <td style="max-width:460px">
+              <a class="cell-main" href="/memories/{{ item.id }}">{{ (item.content or '')[:150] }}{% if item.content and item.content | length > 150 %}…{% endif %}</a>
+              <div class="cell-sub mono">{{ item.id }}{% if item.has_pending %} · pending review{% endif %}</div>
+            </td>
+            <td><span class="badge {{ 'ok' if item.status == 'active' else ('warn' if item.status == 'quarantined' else ('danger' if item.status == 'rejected' else 'neutral')) }}">{{ item.status | replace('_', ' ') }}</span></td>
+            <td><span class="trust {{ item.trust_level }}">{{ item.trust_level }}</span></td>
+            <td class="small">{{ item.source_type | replace('_', ' ') }}<div class="cell-sub mono">{{ item.source_id }}</div></td>
+            <td class="small num">{{ '%.2f' | format(item.risk_score or 0) }}</td>
+            <td class="small nowrap">{{ item.updated_at | short_ts }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      {% if page > 1 %}<a class="btn small" href="{{ request.url.include_query_params(page=page-1) }}">Previous</a>{% endif %}
+      <span>{{ total }} total</span>
+      {% if page < pages %}<a class="btn small" href="{{ request.url.include_query_params(page=page+1) }}">Next</a>{% endif %}
+    </div>
+    {% else %}
+    <div class="empty"><strong>No memories match</strong>Try clearing the filters or writing a memory through the API.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

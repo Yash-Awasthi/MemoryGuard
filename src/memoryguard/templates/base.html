@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MemoryGuard{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">MG</div>
+      <div>
+        <div class="brand-name">MemoryGuard</div>
+        <small>Memory firewall</small>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="/dashboard" class="{{ 'active' if active == 'dashboard' else '' }}">Overview</a>
+      <a href="/quarantine" class="{{ 'active' if active == 'quarantine' else '' }}">Quarantine
+        {% if quarantine_count %}<span class="count">{{ quarantine_count }}</span>{% endif %}
+      </a>
+      <a href="/memories" class="{{ 'active' if active == 'memories' else '' }}">Memories</a>
+      <a href="/attack-lab" class="{{ 'active' if active == 'attack' else '' }}">Attack lab</a>
+      <a href="/audit" class="{{ 'active' if active == 'audit' else '' }}">Audit log</a>
+      <a href="/settings" class="{{ 'active' if active == 'settings' else '' }}">Settings</a>
+      <a href="/account" class="{{ 'active' if active == 'account' else '' }}">Account</a>
+      {% if user and user.role == 'admin' %}
+      <a href="/tenants" class="{{ 'active' if active == 'tenants' else '' }}">Tenants &amp; keys</a>
+      {% endif %}
+    </nav>
+    <div class="sidebar-foot">
+      <div class="who">{{ user.name if user else 'Signed out' }}</div>
+      <div>{{ user.email if user else '' }}</div>
+      {% if user %}
+      <div class="small">{{ 'Administrator' if user.role == 'admin' else 'Reviewer' }}</div>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="logout-btn" type="submit">Sign out</button>
+      </form>
+      {% endif %}
+      <div class="small" style="margin-top:10px">v{{ app_version }}</div>
+    </div>
+  </aside>
+  <main class="main">
+    {% if notice %}<div class="notice ok">{{ notice }}</div>{% endif %}
+    {% if error %}<div class="notice err">{{ error }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

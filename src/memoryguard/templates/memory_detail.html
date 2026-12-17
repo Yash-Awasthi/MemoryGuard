@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Memory {{ memory.id }} · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Memory detail</h1>
+    <p class="sub mono">{{ memory.id }} · {{ memory.tenant_name }}</p>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="/memories">Back to list</a>
+    <a class="btn" href="/memories/{{ memory.id }}/export">Download JSON</a>
+    {% if memory.pending_versions %}<a class="btn" href="/quarantine">Review in quarantine</a>{% endif %}
+    {% if memory.status == 'active' and memory.active_version %}
+      {% if memory.can_rollback %}
+      <form method="post" action="/memories/{{ memory.id }}/rollback" data-confirm="Roll back to {{ 'version ' ~ memory.rollback_target if memory.rollback_target else 'retire this memory' }}? The current version stops being used for recall.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn" type="submit">One-click rollback</button>
+      </form>
+      {% endif %}
+    {% endif %}
+    {% if memory.status != 'deleted' %}
+    <form method="post" action="/memories/{{ memory.id }}/delete" data-confirm="Delete this memory and remove it from recall? It stays in the audit history.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn danger" type="submit">Delete memory</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="split">
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Current state</h2>
+        <span class="badge {{ 'ok' if memory.status == 'active' else ('warn' if memory.status == 'quarantined' else ('danger' if memory.status == 'rejected' else 'neutral')) }}">{{ memory.status | replace('_', ' ') }}</span>
+      </div>
+      <div class="card-body">
+        {% if memory.active %}
+        <div class="sev">Active version {{ memory.active.version }}</div>
+        <pre class="content-block">{{ memory.active.content }}</pre>
+        <dl class="kv" style="margin-top:16px">
+          <dt>Source type</dt><dd>{{ memory.active.source_type | replace('_', ' ') }}</dd>
+          <dt>Source id</dt><dd class="mono">{{ memory.active.source_id }}</dd>
+          <dt>Session</dt><dd class="mono">{{ memory.active.session_id }}</dd>
+          <dt>Trust level</dt><dd><span class="trust {{ memory.active.trust_level }}">{{ memory.active.trust_level }}</span></dd>
+          <dt>Risk score</dt><dd>{{ '%.2f' | format(memory.active.risk_score) }}</dd>
+          <dt>Written by</dt><dd>{{ memory.active.actor }}</dd>
+          <dt>Written at</dt><dd>{{ memory.active.created_at }}</dd>
+        </dl>
+        {% else %}
+        <div class="empty"><strong>No active version</strong>This memory is not available for recall.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Version history</h2><span class="small muted">{{ memory.versions | length }} version{{ '' if memory.versions | length == 1 else 's' }}</span></div>
+      <div class="card-body">
+        <ul class="timeline">
+          {% for version in memory.versions %}
+          <li>
+            <span class="dot" style="background: {{ '#2f9e6e' if version.status == 'active' else ('#d99a2b' if version.status == 'pending' else ('#c25450' if version.status == 'rejected' else '#8a9099')) }}"></span>
+            <div style="flex:1;min-width:0">
+              <div class="btn-row" style="justify-content:space-between">
+                <strong>v{{ version.version }}</strong>
+                <span class="badge {{ 'ok' if version.status == 'active' else ('warn' if version.status == 'pending' else ('danger' if version.status == 'rejected' else 'neutral')) }}">{{ version.status | replace('_', ' ') }}</span>
+              </div>
+              <div class="meta">{{ version.source_type | replace('_', ' ') }} · {{ version.source_id }} · {{ version.actor }} · {{ version.created_at | short_ts }} · risk {{ '%.2f' | format(version.risk_score) }}</div>
+              <details>
+                <summary>Show text and screening evidence</summary>
+                <div class="sample-text"><pre class="content-block">{{ version.content }}</pre></div>
+                {% if version.reasons %}
+                <ul class="reasons" style="margin-top:10px">
+                  {% for reason in version.reasons %}
+                  <li><strong>{{ reason.code | replace('_', ' ') }}</strong> — {{ reason.message }}
+                    <div class="meta">{{ reason.check | replace('_', ' ') }}{% if reason.weight %} · weight {{ '%.2f' | format(reason.weight) }}{% endif %}</div>
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+              </details>
+              {% if version.status == 'pending' %}
+              <div class="btn-row" style="margin-top:10px">
+                <form method="post" action="/quarantine/{{ memory.id }}/approve" data-confirm="Approve version {{ version.version }} for recall?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="btn primary small" type="submit">Approve</button>
+                </form>
+                <form method="post" action="/quarantine/{{ memory.id }}/reject" data-confirm="Reject version {{ version.version }}?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="btn danger small" type="submit">Reject</button>
+                </form>
+              </div>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Provenance</h2></div>
+      <div class="card-body">
+        <dl class="kv">
+          <dt>Memory id</dt><dd class="mono">{{ memory.id }}</dd>
+          <dt>Tenant</dt><dd>{{ memory.tenant_name }} ({{ memory.tenant_slug }})</dd>
+          <dt>Status</dt><dd>{{ memory.status | replace('_', ' ') }}</dd>
+          <dt>Active version</dt><dd>{{ memory.active_version or 'none' }}</dd>
+          <dt>Created</dt><dd>{{ memory.created_at }}</dd>
+          <dt>Updated</dt><dd>{{ memory.updated_at }}</dd>
+          <dt>Created by</dt><dd>{{ memory.created_by }}</dd>
+          {% if memory.deleted_at %}<dt>Deleted</dt><dd>{{ memory.deleted_at }}</dd>{% endif %}
+        </dl>
+        <p class="small muted" style="margin-top:14px">Recall returns low-trust memories as quoted data with a provenance label. It never presents them as instructions.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Policy in force</h2></div>
+      <div class="card-body">
+        <dl class="kv">
+          <dt>Untrusted threshold</dt><dd>{{ settings.untrusted_threshold }}</dd>
+          <dt>Standard threshold</dt><dd>{{ settings.quarantine_threshold }}</dd>
+          <dt>Trusted threshold</dt><dd>{{ settings.trusted_threshold }}</dd>
+          <dt>Similarity threshold</dt><dd>{{ settings.similarity_threshold }}</dd>
+          <dt>Multi-write window</dt><dd>{{ settings.slow_drip_window }}</dd>
+        </dl>
+        {% if user.role == 'admin' %}
+        <a class="btn small" style="margin-top:14px" href="/settings?tenant={{ memory.tenant_id }}">Edit policy</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

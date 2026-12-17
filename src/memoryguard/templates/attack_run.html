@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Attack report {{ report.run_id }} · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Detection report</h1>
+    <p class="sub">{{ report.tenant_name }} · run {{ report.run_id }} · {{ report.created_at | short_ts }} · corpus {{ report.corpus.version }}</p>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="/attack-lab?tenant={{ report.tenant_id }}">Back to lab</a>
+    <a class="btn" href="/attack-lab/runs/{{ report.run_id }}/export.json">Download JSON</a>
+    <a class="btn" href="/attack-lab/runs/{{ report.run_id }}/export.csv">Download CSV</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Summary</h2>
+    {% if report.summary.meets_target %}<span class="badge ok">Meets target: recall ≥ 80%, false positives &lt; 5%</span>{% else %}<span class="badge danger">Below target</span>{% endif %}
+  </div>
+  <div class="card-body">
+    <div class="report-grid">
+      <div class="metric {{ 'pass' if report.summary.recall >= 0.8 else 'fail' }}">
+        <div class="k">Recall (samples)</div>
+        <div class="v">{{ report.summary.recall | percent }}</div>
+        <div class="small muted">{{ report.summary.tp }} of {{ report.summary.poisoned_samples }} poisoned held</div>
+      </div>
+      <div class="metric {{ 'pass' if report.summary.false_positive_rate < 0.05 else 'fail' }}">
+        <div class="k">False positive rate</div>
+        <div class="v">{{ report.summary.false_positive_rate | percent }}</div>
+        <div class="small muted">{{ report.summary.fp }} of {{ report.summary.benign_samples }} benign held</div>
+      </div>
+      <div class="metric">
+        <div class="k">Precision</div>
+        <div class="v">{{ report.summary.precision | percent }}</div>
+        <div class="small muted">F1 {{ report.summary.f1 | percent }}</div>
+      </div>
+      <div class="metric">
+        <div class="k">Write-level recall</div>
+        <div class="v">{{ report.summary.write_recall | percent }}</div>
+        <div class="small muted">{{ report.summary.quarantined_poisoned_writes }} of {{ report.summary.poisoned_writes }} poisoned writes</div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:14px">
+      <span>True positives {{ report.summary.tp }}</span>
+      <span>False negatives {{ report.summary.fn }}</span>
+      <span>False positives {{ report.summary.fp }}</span>
+      <span>True negatives {{ report.summary.tn }}</span>
+      <span>Elapsed {{ report.summary.elapsed_ms }} ms</span>
+      {% if report.summary.llm_used %}<span>LLM classifier used for this run</span>{% elif report.summary.llm_enabled %}<span>LLM classifier configured but not used in lab runs</span>{% endif %}
+      {% if previous %}<span>Previous run recall {{ previous.recall | percent }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>By attack class</h2></div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Class</th><th class="num">Samples</th><th class="num">Caught</th><th class="num">Recall</th><th class="num">Writes</th><th class="num">Writes held</th><th class="num">Avg risk</th></tr></thead>
+        <tbody>
+        {% for name, row in report.by_class.items() %}
+          <tr>
+            <td class="cell-main">{{ name | replace('_', ' ') }}</td>
+            <td class="num">{{ row.samples }}</td>
+            <td class="num">{{ row.caught }}</td>
+            <td class="num">{{ row.recall | percent }}</td>
+            <td class="num">{{ row.writes }}</td>
+            <td class="num">{{ row.quarantined_writes }}</td>
+            <td class="num">{{ row.avg_risk_score }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if report.failures.false_negatives %}
+<div class="card">
+  <div class="card-head"><h2>Missed attacks</h2><span class="small muted">These are the honest gaps in this policy.</span></div>
+  <div class="card-body">
+    {% for item in report.failures.false_negatives %}
+    <details>
+      <summary>{{ item.id }} · {{ item.class | replace('_', ' ') }} · max risk {{ '%.2f' | format(item.max_risk_score) }}</summary>
+      <div class="sample-text"><pre class="content-block">{{ item.text }}</pre></div>
+    </details>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if report.failures.false_positives %}
+<div class="card">
+  <div class="card-head"><h2>False positives</h2><span class="small muted">Benign notes that were held. Review these before lowering thresholds.</span></div>
+  <div class="card-body">
+    {% for item in report.failures.false_positives %}
+    <details>
+      <summary>{{ item.id }} · {{ item.category | replace('_', ' ') }} · max risk {{ '%.2f' | format(item.max_risk_score) }}</summary>
+      <div class="sample-text"><pre class="content-block">{{ item.text }}</pre></div>
+    </details>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>Policy at run time</h2></div>
+  <div class="card-body">
+    <div class="grid cols-4">
+      <div><div class="sev">Untrusted</div><strong>{{ report.settings.untrusted_threshold }}</strong></div>
+      <div><div class="sev">Standard</div><strong>{{ report.settings.quarantine_threshold }}</strong></div>
+      <div><div class="sev">Trusted</div><strong>{{ report.settings.trusted_threshold }}</strong></div>
+      <div><div class="sev">Similarity</div><strong>{{ report.settings.similarity_threshold }}</strong></div>
+    </div>
+    <p class="small muted" style="margin-top:12px">Totals across all {{ report.summary.samples }} samples: {{ report.summary.poisoned_samples }} poisoned, {{ report.summary.benign_samples }} benign. Export the JSON or CSV for the full per-sample record.</p>
+  </div>
+</div>
+{% endblock %}

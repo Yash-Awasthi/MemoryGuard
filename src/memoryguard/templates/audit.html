@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Audit log · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Audit log</h1>
+    <p class="sub">Who did what, when. Approvals, rejections, rollbacks, policy changes, key changes and sign-ins.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="get" action="/audit" class="filters">
+      {% if selected_tenant %}<input type="hidden" name="tenant" value="{{ selected_tenant }}">{% endif %}
+      <div class="field grow">
+        <label for="q">Search actor, summary or entity</label>
+        <input id="q" name="q" type="text" value="{{ search }}" placeholder="e.g. reviewer@example.com or mem_...">
+      </div>
+      <div class="field">
+        <label for="action">Action</label>
+        <select id="action" name="action">
+          <option value="">Any action</option>
+          {% for value in actions %}
+          <option value="{{ value }}" {{ 'selected' if action == value else '' }}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if user.role == 'admin' and tenants %}
+      <div class="field">
+        <label for="tenant">Tenant</label>
+        <select id="tenant" name="tenant">
+          <option value="">All tenants</option>
+          {% for t in tenants %}
+          <option value="{{ t.id }}" {{ 'selected' if selected_tenant == t.id else '' }}>{{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <button class="btn primary" type="submit">Apply</button>
+      <a class="btn ghost" href="/audit">Clear</a>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>{{ total }} event{{ '' if total == 1 else 's' }}</h2>
+    <span class="small muted">Page {{ page }} of {{ pages }}</span>
+  </div>
+  <div class="card-body tight">
+    {% if events %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Tenant</th><th>Summary</th><th></th></tr></thead>
+        <tbody>
+        {% for event in events %}
+          <tr>
+            <td class="small nowrap">{{ event.created_at | short_ts }}</td>
+            <td class="small">{{ event.actor }}<div class="cell-sub">{{ event.actor_type | replace('_', ' ') }}</div></td>
+            <td><span class="badge {{ 'danger' if 'reject' in event.action or 'delete' in event.action or 'revoke' in event.action else ('warn' if 'quarantine' in event.action or 'roll' in event.action else 'neutral') }}">{{ event.action_label }}</span></td>
+            <td class="small">{{ event.tenant_name or '—' }}</td>
+            <td class="small">{{ event.summary }}<div class="cell-sub mono">{{ event.entity_id or '' }}</div></td>
+            <td class="right">
+              {% if event.details %}
+              <details><summary>Details</summary><pre class="content-block sample-text">{{ event.details | tojson(indent=2) }}</pre></details>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      {% if page > 1 %}<a class="btn small" href="{{ request.url.include_query_params(page=page-1) }}">Previous</a>{% endif %}
+      <span>{{ total }} total</span>
+      {% if page < pages %}<a class="btn small" href="{{ request.url.include_query_params(page=page+1) }}">Next</a>{% endif %}
+    </div>
+    {% else %}
+    <div class="empty"><strong>No events match</strong>Try a different action or clear the search.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

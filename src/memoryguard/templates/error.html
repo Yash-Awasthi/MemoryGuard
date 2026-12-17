@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>{{ status_code }}</h1>
+    <p class="sub">The page could not be shown.</p>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body">
+    <p>{{ error or 'That page does not exist.' }}</p>
+    <div class="btn-row">
+      <a class="btn" href="/dashboard">Back to overview</a>
+      {% if user %}<a class="btn" href="/memories">Browse memories</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

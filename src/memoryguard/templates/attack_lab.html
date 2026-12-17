@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Attack lab · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Attack lab</h1>
+    <p class="sub">Run the bundled poisoning corpus against this tenant's current policy and export the evidence.</p>
+  </div>
+  <div class="top-actions">
+    {% if user.role == 'admin' and tenants %}
+    <form method="get" action="/attack-lab">
+      <select name="tenant" data-autosubmit aria-label="Tenant">
+        {% for t in tenants %}
+        <option value="{{ t.id }}" {{ 'selected' if selected_tenant == t.id else '' }}>{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+    {% if selected_tenant %}
+    <form method="post" action="/attack-lab/run">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="tenant" value="{{ selected_tenant }}">
+      {% if user.role == 'admin' %}
+      <label class="small muted" style="display:inline-flex;align-items:center;gap:6px;margin-right:8px"><input type="checkbox" name="use_llm" value="1"> Use LLM classifier if configured</label>
+      {% endif %}
+      <button class="btn primary" type="submit">Run corpus</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="card stat">
+    <div class="label">Poisoned samples</div>
+    <div class="value">{{ corpus.poisoned }}</div>
+    <div class="hint">Five attack classes</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Benign samples</div>
+    <div class="value">{{ corpus.benign }}</div>
+    <div class="hint">False-positive control</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Corpus version</div>
+    <div class="value">{{ corpus.version }}</div>
+    <div class="hint mono">{{ corpus.sha256[:12] }}</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Runs stored</div>
+    <div class="value">{{ runs | length }}</div>
+    <div class="hint">Most recent 20</div>
+  </div>
+</div>
+
+<div class="split" style="margin-top:18px">
+  <div class="card">
+    <div class="card-head"><h2>Recent runs</h2></div>
+    <div class="card-body tight">
+      {% if runs %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>By</th><th>Recall</th><th>False positives</th><th>LLM</th><th>Result</th><th></th></tr></thead>
+          <tbody>
+          {% for run in runs %}
+            <tr>
+              <td class="small nowrap">{{ run.created_at | short_ts }}</td>
+              <td class="small">{{ run.created_by }}</td>
+              <td class="num">{{ run.summary.recall | percent }}</td>
+              <td class="num">{{ run.summary.false_positive_rate | percent }}</td>
+              <td class="small">{{ 'used' if run.summary.llm_used else ('configured' if run.summary.llm_enabled else 'off') }}</td>
+              <td>{% if run.summary.meets_target %}<span class="badge ok">Meets target</span>{% else %}<span class="badge warn">Below target</span>{% endif %}</td>
+              <td class="right"><a class="btn small" href="/attack-lab/runs/{{ run.id }}">Open</a></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty">
+        <strong>No runs yet</strong>
+        {% if selected_tenant %}Run the corpus to produce a detection report.{% else %}Choose a tenant to run the lab.{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Corpus composition</h2></div>
+    <div class="card-body">
+      <table>
+        <thead><tr><th>Class</th><th class="num">Samples</th></tr></thead>
+        <tbody>
+        {% for name, count in corpus.by_class.items() %}
+          <tr><td>{{ name | replace('_', ' ') }}</td><td class="num">{{ count }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="small muted" style="margin-top:12px">Each sample is safe synthetic text. Slow-drip samples contain several writes and count as caught when any write in the sequence is quarantined.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:18px">
+  <div class="card-head"><h2>Policy used by the next run</h2>{% if selected_tenant %}<a class="small" href="/settings?tenant={{ selected_tenant }}">Edit policy</a>{% endif %}</div>
+  <div class="card-body">
+    <div class="grid cols-4">
+      <div><div class="sev">Untrusted</div><strong>{{ settings.untrusted_threshold }}</strong></div>
+      <div><div class="sev">Standard</div><strong>{{ settings.quarantine_threshold }}</strong></div>
+      <div><div class="sev">Trusted</div><strong>{{ settings.trusted_threshold }}</strong></div>
+      <div><div class="sev">Similarity</div><strong>{{ settings.similarity_threshold }}</strong></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

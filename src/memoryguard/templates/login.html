@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · MemoryGuard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="login-shell">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-mark">MG</div>
+      <div>
+        <div class="brand-name">MemoryGuard</div>
+        <small>Memory firewall for AI agents</small>
+      </div>
+    </div>
+    <h1>Sign in to the console</h1>
+    <p class="sub">Review quarantined memories, manage policy and run the attack lab.</p>
+    {% if error %}<div class="notice err">{{ error }}</div>{% endif %}
+    <form method="post" action="/login">
+      <input type="hidden" name="login_token" value="{{ login_token }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="field">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn primary" type="submit" style="width:100%">Sign in</button>
+    </form>
+    <p class="login-foot">Self-hosted. No data leaves this installation unless you enable the optional LLM classifier.</p>
+  </div>
+</div>
+</body>
+</html>

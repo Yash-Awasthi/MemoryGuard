@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Overview · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Overview</h1>
+    <p class="sub">What your agents tried to remember, and what the firewall stopped.</p>
+  </div>
+  <div class="top-actions">
+    {% if user.role == 'admin' and tenants %}
+    <form method="get" action="/dashboard" class="btn-row">
+      <select name="tenant" data-autosubmit aria-label="Tenant filter">
+        <option value="">All tenants</option>
+        {% for t in tenants %}
+        <option value="{{ t.id }}" {{ 'selected' if selected_tenant == t.id else '' }}>{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+    <a class="btn" href="/quarantine">Review queue</a>
+    <a class="btn primary" href="/attack-lab">Run attack lab</a>
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="card stat">
+    <div class="label">Memories</div>
+    <div class="value">{{ stats.total_memories }}</div>
+    <div class="hint">{{ stats.active }} active in recall</div>
+  </div>
+  <div class="card stat warn">
+    <div class="label">Awaiting review</div>
+    <div class="value">{{ stats.quarantined }}</div>
+    <div class="hint">Not available to agents until approved</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Quarantined writes · 7 days</div>
+    <div class="value">{{ stats.days | sum(attribute='blocked') }}</div>
+    <div class="hint">Held for review at write time</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Rejected</div>
+    <div class="value">{{ stats.rejected }}</div>
+    <div class="hint">Removed from recall by a reviewer</div>
+  </div>
+</div>
+
+<div class="split" style="margin-top:18px">
+  <div class="card">
+    <div class="card-head">
+      <h2>Write volume</h2>
+      <span class="small muted">Last 7 days</span>
+    </div>
+    <div class="card-body">
+      {% if stats.days %}
+      <div class="chart" role="img" aria-label="Daily memory writes and quarantined writes">
+        {% for day in stats.days %}
+        <div class="bar-wrap" title="{{ day.day }}: {{ day.total }} writes, {{ day.blocked }} quarantined">
+          <div class="bar" style="height: {{ day.height }}%">
+            <span class="blocked" style="height: {{ day.blocked_height }}%"></span>
+          </div>
+          <div class="day">{{ day.day[5:] }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="legend"><span><i style="background:#cfe5da"></i>Allowed</span><span><i style="background:#d99a2b"></i>Quarantined</span></div>
+      {% else %}
+      <div class="empty"><strong>No writes yet</strong>Send a memory through the API to populate this chart.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Memory status</h2></div>
+    <div class="card-body">
+      <div class="donut-wrap">
+        <div class="donut" style="background: {{ stats.conic }}">
+          <div class="donut-center"><div><div class="n">{{ stats.total_memories }}</div><div class="l">total</div></div></div>
+        </div>
+        <div class="donut-legend">
+          {% for item in stats.donut %}
+          <div class="row"><span class="swatch" style="background: {{ item.color }}"></span>{{ item.name | replace('_', ' ') }}<span class="v">{{ item.value }}</span></div>
+          {% else %}
+          <div class="muted small">No memories stored yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="split" style="margin-top:18px">
+  <div class="card">
+    <div class="card-head">
+      <h2>Recent activity</h2>
+      <a class="small" href="/audit">Open audit log</a>
+    </div>
+    <div class="card-body tight">
+      {% if stats.recent %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Summary</th></tr></thead>
+          <tbody>
+          {% for event in stats.recent %}
+            <tr>
+              <td class="nowrap small">{{ event.created_at | short_ts }}</td>
+              <td class="small">{{ event.actor }}</td>
+              <td><span class="badge neutral">{{ event.action_label }}</span></td>
+              <td class="small">{{ event.summary }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty"><strong>No activity yet</strong>Approvals, policy changes and sign-ins appear here.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Why writes were held</h2></div>
+    <div class="card-body">
+      {% if stats.top_reasons %}
+      <div class="pills">
+        {% for code, count in stats.top_reasons %}
+        <span class="badge warn">{{ code | replace('_', ' ') }} · {{ count }}</span>
+        {% endfor %}
+      </div>
+      <p class="small muted" style="margin-top:12px">Counts come from the strongest signals on items still waiting for review. The quarantine page shows the full evidence for each write.</p>
+      {% else %}
+      <div class="empty"><strong>Queue is clear</strong>No quarantined writes are waiting for a decision.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

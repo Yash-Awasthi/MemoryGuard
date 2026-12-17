@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Quarantine · MemoryGuard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Quarantine</h1>
+    <p class="sub">Held writes are invisible to agents until a reviewer approves them. Every decision is written to the audit log.</p>
+  </div>
+  <div class="top-actions">
+    {% if user.role == 'admin' and tenants %}
+    <form method="get" action="/quarantine">
+      <select name="tenant" data-autosubmit aria-label="Tenant filter">
+        <option value="">All tenants</option>
+        {% for t in tenants %}
+        <option value="{{ t.id }}" {{ 'selected' if selected_tenant == t.id else '' }}>{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if items %}
+<div class="grid">
+  {% for item in items %}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ item.source_type | replace('_', ' ') }} · {{ item.source_id }}</h2>
+        <div class="small muted">
+          {{ item.tenant_name }} · session <span class="mono">{{ item.session_id }}</span> · version {{ item.version }}
+          {% if item.is_update %} · proposed update to v{{ item.active_version_number }}{% endif %}
+          · {{ item.created_at | short_ts }}
+        </div>
+      </div>
+      <div class="risk {{ 'high' if item.risk_score >= 0.8 else ('low' if item.risk_score < 0.5 else '') }}">
+        <span class="small nowrap">risk {{ '%.2f' | format(item.risk_score) }}</span>
+        <span class="risk-bar"><span style="width: {{ (item.risk_score * 100) | round | int }}%"></span></span>
+      </div>
+    </div>
+    <div class="card-body">
+      {% if item.is_update %}
+      <div class="diff">
+        <div>
+          <div class="sev">Current active text</div>
+          <pre class="content-block old">{{ item.active_content or '(not available)' }}</pre>
+        </div>
+        <div>
+          <div class="sev">Proposed replacement</div>
+          <pre class="content-block new">{{ item.content }}</pre>
+        </div>
+      </div>
+      {% else %}
+      <div class="sev">Submitted text</div>
+      <pre class="content-block">{{ item.content }}</pre>
+      {% endif %}
+
+      <div style="margin-top:14px">
+        <div class="sev">Why it was held</div>
+        <ul class="reasons">
+          {% for reason in item.reasons %}
+          <li>
+            <strong>{{ reason.code | replace('_', ' ') }}</strong>
+            <div>{{ reason.message }}</div>
+            <div class="meta">{{ reason.check | replace('_', ' ') }}{% if reason.weight %} · weight {{ '%.2f' | format(reason.weight) }}{% endif %}</div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div class="btn-row" style="margin-top:16px">
+        <form method="post" action="/quarantine/{{ item.memory_id }}/approve" data-confirm="Approve version {{ item.version }} and make it available for recall?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn primary" type="submit">Approve for recall</button>
+        </form>
+        <form method="post" action="/quarantine/{{ item.memory_id }}/reject" data-confirm="Reject this write? It will stay out of recall.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn danger" type="submit">Reject</button>
+        </form>
+        <a class="btn ghost" href="/memories/{{ item.memory_id }}">Inspect provenance</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty">
+    <strong>Queue is clear</strong>
+    No quarantined writes are waiting for review.
+  </div>
+</div>
+{% endif %}
+{% endblock %}
