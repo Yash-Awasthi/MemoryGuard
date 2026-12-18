@@ -1,0 +1,29 @@
+services:
+  memoryguard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: memoryguard:1.0.0
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MEMORYGUARD_DATABASE_PATH: /data/memoryguard.db
+      MEMORYGUARD_EMBEDDING_CACHE_DIR: /opt/models
+    ports:
+      - "${MEMORYGUARD_BIND_ADDRESS:-127.0.0.1}:${MEMORYGUARD_PORT:-8080}:8080"
+    volumes:
+      - memoryguard-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json,urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4); assert json.load(r)['status']=='ok'"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+volumes:
+  memoryguard-data:
